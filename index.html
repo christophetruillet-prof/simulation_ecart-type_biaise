@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Biais de l'écart-type</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 20px; }
+  table, th, td { border: 1px solid black; border-collapse: collapse; }
+  th, td { padding: 6px 10px; text-align: center; }
+  button { margin-right: 10px; }
+</style>
+</head>
+<body>
+
+<h2>Simulateur du biais de l'écart-type </h2>
+
+<label>µ (moyenne population) : </label>
+<input type="number" id="mu" value="30" step="0.1"><br><br>
+
+<label>σ (écart-type population) : </label>
+<input type="number" id="sigma" value="2" step="0.1"><br><br>
+
+<label>Nombre de mesures n : </label>
+<input type="number" id="n" value="10" min="2"><br><br>
+
+<button onclick="runSimulation()">Simuler un échantillon</button>
+<button onclick="clearData()">Effacer résultats</button>
+<button onclick="exportCSV()">Exporter CSV</button>
+
+<h3>Résultats enregistrés</h3>
+
+<table id="resultsTable">
+  <thead>
+    <tr>
+      <th>Simulation</th>
+      <th>Moyenne échantillon</th>
+      <th>Écart-type</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<script>
+let results = []; // stockage interne
+
+// Générateur normal (Box-Muller)
+function normale(mu, sigma) {
+  let u = Math.random(), v = Math.random();
+  return mu + sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function runSimulation() {
+  const mu = parseFloat(document.getElementById("mu").value);
+  const sigma = parseFloat(document.getElementById("sigma").value);
+  const n = parseInt(document.getElementById("n").value);
+
+  // Génération de l'échantillon
+  let sample = [];
+  for (let i = 0; i < n; i++) sample.push(normale(mu, sigma));
+
+  // Moyenne expérimentale
+  const mean = sample.reduce((a,b)=>a+b,0) / n;
+
+  // ⚠️ ÉCART-TYPE BIAISÉ (division par n)
+  const sd_biased = Math.sqrt(
+    sample.map(x => (x - mean) ** 2).reduce((a,b)=>a+b, 0) / n
+  );
+
+  // Stockage
+  results.push({ mean, sd_biased });
+
+  updateTable();
+}
+
+function updateTable() {
+  const tbody = document.querySelector("#resultsTable tbody");
+  tbody.innerHTML = "";
+
+  results.forEach((r, i) => {
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${i+1}</td>
+      <td>${r.mean.toFixed(4).replace(".", ",")}</td>
+      <td>${r.sd_biased.toFixed(4).replace(".", ",")}</td>
+    `;
+    tbody.appendChild(row);
+  });
+}
+
+// ✅ Export CSV avec ; et virgules décimales
+function exportCSV() {
+  let csv = "simulation;moyenne;ecart_type_biaise\n";
+
+  results.forEach((r, i) => {
+    csv += `${i+1};${r.mean.toFixed(4).replace(".", ",")};${r.sd_biased.toFixed(4).replace(".", ",")}\n`;
+  });
+
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "biais_ecart_type.csv";
+  link.click();
+}
+
+// ✅ Effacer résultats
+function clearData() {
+  results = [];
+  updateTable();
+}
+</script>
+
+</body>
+</html>
